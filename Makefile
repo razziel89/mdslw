@@ -46,7 +46,7 @@ copy-relese-binaries:
 .PHONY: test
 test:
 	RUSTFLAGS="-Dwarnings" cargo test
-	$(MAKE) test-features test-langs test-default-config assert-version-tag test-envs-match-flags
+	$(MAKE) test-features test-langs test-default-config assert-version-tag test-envs-match-flags test-stdin-equals-file test-utf8-not-truncated
 
 FEATURES := $(shell grep "/// {n}   \* [a-z-]* => " src/cfg.rs | awk '{print $$4}' | tr '\n' ',' | sed 's/,$$//')
 
@@ -122,6 +122,35 @@ test-default-config:
 	) && \
 	from_tool=$$(RUSTFLAGS="-Dwarnings" cargo run -- --default-config) && \
 	[[ "$${from_tool}" == "$${from_readme}" ]]
+
+.PHONY: test-stdin-equals-file
+test-stdin-equals-file:
+	# Make sure that neither reading from a file nor reading from stdin strips
+	# a trailing newline character. Furthermore, if there is no trailing newline
+	# character, one will be added in all cases. The "printf LINE" calls are
+	# used because bash strips trailing newline characters during command
+	# substitution but we want to keep them. Thus, we have to append to the
+	# string.
+	export RUSTFLAGS="-Dwarnings" && \
+	f() { printf 'hello\nworld'; } && \
+	f > .test-stdin-equals-file && \
+	trap 'rm -f .test-stdin-equals-file' EXIT && \
+	cargo run -- .test-stdin-equals-file && \
+	# The same text from stdin and from a file are equal. \
+	[[ $$(f | cargo run && printf '\nLINE\n') == \
+		$$(cat .test-stdin-equals-file && printf '\nLINE\n') ]] && \
+	# Reading text without a trailing newline from stdin will append one. \
+	[[ $$(f | cargo run && printf '\nLINE\n') == $$'hello world\n\nLINE' ]] && \
+	f() { printf 'hello\nworld\n'; } && \
+	# Reading text a trailing newline from stdin will keep it. \
+	[[ $$(f | cargo run && printf '\nLINE\n') == $$'hello world\n\nLINE' ]]
+
+.PHONY: test-utf8-not-truncated
+test-utf8-not-truncated:
+	export RUSTFLAGS="-Dwarnings" && \
+	f() { printf 'hello\xff\xffworld'; } && \
+	# The following cargo run command is expected to fail, hence the "!". \
+	f | { ! cargo run; }
 
 MIN_COV_PERCENT := 80
 

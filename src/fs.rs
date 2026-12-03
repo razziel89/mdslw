@@ -16,6 +16,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 use std::collections::HashSet;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Error, Result};
@@ -89,13 +90,10 @@ pub fn find_files_with_extension(paths: &[PathBuf], extension: &str) -> Result<H
     }
 }
 
-pub fn read_stdin() -> String {
-    std::io::stdin()
-        .lines()
-        // Interrupt as soon as one line could not be read.
-        .map_while(Result::ok)
-        .collect::<Vec<_>>()
-        .join("\n")
+pub fn read_stdin() -> Result<String> {
+    let mut buf = String::new();
+    std::io::stdin().read_to_string(&mut buf)?;
+    Ok(buf)
 }
 
 pub fn get_file_content_and_dir(path: &Path) -> Result<(String, PathBuf)> {

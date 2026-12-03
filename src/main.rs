@@ -80,7 +80,6 @@ struct Processor {
 impl Processor {
     fn process(&self, text: String, width_reduction: usize) -> String {
         // First, process the actual text.
-        let ends_on_linebreak = text.ends_with('\n');
         let text = if self.feature_cfg.keep_spaces_in_links {
             log::debug!("not replacing spaces in links by non-breaking spaces");
             text
@@ -114,7 +113,7 @@ impl Processor {
         let formatted = wrap::add_linebreaks_and_wrap(filled, width, &self.detector, &text);
 
         // Keep newlines at the end of the file in tact. They disappear sometimes.
-        let file_end = if !formatted.ends_with('\n') && ends_on_linebreak {
+        let file_end = if !formatted.ends_with('\n') {
             log::debug!("adding missing trailing newline character");
             "\n"
         } else {
@@ -182,7 +181,7 @@ where
     F: Fn(&str, &PathBuf) -> Result<cfg::PerFileCfg>,
 {
     log::debug!("processing content from stdin and writing to stdout");
-    let text = fs::read_stdin();
+    let text = fs::read_stdin().context("reading from stdin")?;
 
     let config = build_cfg(&text, file_path).context("failed to build complete config")?;
 
